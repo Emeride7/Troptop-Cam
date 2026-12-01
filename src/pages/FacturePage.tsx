@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   Building2,
   FilePlus2,
   FileSpreadsheet,
@@ -53,11 +55,28 @@ function getYearFromDate(docDate: string): string {
   return /^\d{4}$/.test(y) ? y : String(new Date().getFullYear());
 }
 
-/** Correction du bug d'origine : utilise bien wantedPrefix (PF <-> F) lors du changement de mode */
+function getModePrefix(mode: InvoiceMode): string {
+  if (mode === 'facture') return 'F';
+  if (mode === 'commande') return 'BC';
+  return 'PF';
+}
+
+function getModeTitle(mode: InvoiceMode): string {
+  if (mode === 'facture') return 'FACTURE';
+  if (mode === 'commande') return 'BON DE COMMANDE';
+  return 'PRO FORMA';
+}
+
+function normalizeMode(raw: unknown): InvoiceMode {
+  if (raw === 'facture' || raw === 'commande') return raw;
+  return 'proforma';
+}
+
+/** Utilise bien wantedPrefix (PF <-> F <-> BC) lors du changement de mode */
 function normalizeDocNumber(raw: string, mode: InvoiceMode): string {
-  const wantedPrefix = mode === 'facture' ? 'F' : 'PF';
+  const wantedPrefix = getModePrefix(mode);
   const cleaned = raw.replace(/\s+/g, '').replace(/_/g, '-');
-  const m = /^(PF|F)[-\s]?(\d{4})[-\s]?(\d{1,6})$/i.exec(cleaned);
+  const m = /^(PF|BC|F)[-\s]?(\d{4})[-\s]?(\d{1,6})$/i.exec(cleaned);
   if (m) {
     return `${wantedPrefix}-${m[2]}-${pad3(m[3])}`;
   }
@@ -72,8 +91,7 @@ function generateNextNumber(mode: InvoiceMode, docDate: string): string {
   const next = (counters[key] || 0) + 1;
   counters[key] = next;
   storage.set(STORAGE_KEYS.counters, counters);
-  const prefix = mode === 'facture' ? 'F' : 'PF';
-  return `${prefix}-${year}-${pad3(next)}`;
+  return `${getModePrefix(mode)}-${year}-${pad3(next)}`;
 }
 
 function createEmptyItem(): InvoiceItem {
@@ -83,12 +101,14 @@ function createEmptyItem(): InvoiceItem {
 function createInitialInvoice(): InvoiceDocument {
   const saved = storage.get<InvoiceDocument | null>(STORAGE_KEYS.draft, null);
   if (saved && Array.isArray(saved.items)) {
+    const mode = normalizeMode(saved.mode);
+    const docDate = saved.docDate || todayISO();
     return {
       ...saved,
       id: saved.id || uid(),
-      mode: saved.mode === 'facture' ? 'facture' : 'proforma',
-      docDate: saved.docDate || todayISO(),
-      docNumber: saved.docNumber || generateNextNumber(saved.mode === 'facture' ? 'facture' : 'proforma', saved.docDate || todayISO()),
+      mode,
+      docDate,
+      docNumber: saved.docNumber || generateNextNumber(mode, docDate),
       currency: saved.currency || 'CFA',
       vatRate: saved.vatRate ?? 18,
       emitter: saved.emitter || { name: '', address: '', extra: '', tel: '' },
@@ -343,7 +363,7 @@ export function FacturePage({
     setDoc((prev) => {
       const cur = prev.docNumber.trim();
       const nextYear = getYearFromDate(newDate);
-      const nextNum = /^(PF|F)-\d{4}-\d{3,}$/i.test(cur)
+      const nextNum = /^(PF|BC|F)-\d{4}-\d{3,}$/i.test(cur)
         ? normalizeDocNumber(cur.replace(/-(\d{4})-/, `-${nextYear}-`), prev.mode)
         : prev.docNumber;
       return {
@@ -436,6 +456,18 @@ export function FacturePage({
     setDraggedItemId(null);
   }
 
+  function moveItemRow(id: string, direction: -1 | 1) {
+    setDoc((prev) => {
+      const list = [...prev.items];
+      const idx = list.findIndex((it) => it.id === id);
+      const targetIdx = idx + direction;
+      if (idx === -1 || targetIdx < 0 || targetIdx >= list.length) return prev;
+      const [moved] = list.splice(idx, 1);
+      list.splice(targetIdx, 0, moved);
+      return { ...prev, items: list, updatedAt: new Date().toISOString() };
+    });
+  }
+
   async function handleLogoChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -496,7 +528,7 @@ export function FacturePage({
     const ok = await requestConfirm({
       title: 'Créer un nouveau document ?',
       message:
-        'Le document en cours (s’il contient des lignes ou un client) sera sauvegardé dans l’historique avant de repartir sur une nouvelle Pro Forma.',
+        'Le document en cours (s’il contient des lignes ou un client) sera sauvegardé dans l’historique avant de créer un nouveau document.',
       confirmLabel: 'Nouveau document',
     });
     if (!ok) return;
@@ -509,12 +541,13 @@ export function FacturePage({
     }
 
     const today = todayISO();
-    const nextNumber = generateNextNumber('proforma', today);
+    const targetMode = doc.mode;
+    const nextNumber = generateNextNumber(targetMode, today);
 
     setDraftNumeric({});
     setDoc((prev) => ({
       id: uid(),
-      mode: 'proforma',
+      mode: targetMode,
       docDate: today,
       docNumber: nextNumber,
       currency: prev.currency || 'CFA',
@@ -567,16 +600,20 @@ export function FacturePage({
   const currLabel = (doc.currency || 'CFA').trim() || 'CFA';
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
       {/* Barre d'outils */}
-      <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
-        <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1" role="tablist" aria-label="Type de document">
+      <div className="no-print mb-5 flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3.5 sm:mb-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4 sm:py-3">
+        <div
+          className="grid w-full grid-cols-3 items-center gap-1 rounded-lg bg-slate-100 p-1 sm:flex sm:w-auto"
+          role="tablist"
+          aria-label="Type de document"
+        >
           <button
             type="button"
             role="tab"
             aria-selected={doc.mode === 'proforma'}
             onClick={() => handleModeSwitch('proforma')}
-            className={`rounded-md px-3.5 py-1.5 text-xs font-bold transition-colors whitespace-nowrap ${
+            className={`min-h-[40px] rounded-md px-2 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap sm:min-h-0 sm:px-3.5 sm:text-xs ${
               doc.mode === 'proforma'
                 ? 'bg-[var(--primary)] text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -589,7 +626,7 @@ export function FacturePage({
             role="tab"
             aria-selected={doc.mode === 'facture'}
             onClick={() => handleModeSwitch('facture')}
-            className={`rounded-md px-3.5 py-1.5 text-xs font-bold transition-colors whitespace-nowrap ${
+            className={`min-h-[40px] rounded-md px-2 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap sm:min-h-0 sm:px-3.5 sm:text-xs ${
               doc.mode === 'facture'
                 ? 'bg-[var(--primary)] text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -597,55 +634,69 @@ export function FacturePage({
           >
             FACTURE
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={doc.mode === 'commande'}
+            onClick={() => handleModeSwitch('commande')}
+            className={`min-h-[40px] rounded-md px-2 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap sm:min-h-0 sm:px-3.5 sm:text-xs ${
+              doc.mode === 'commande'
+                ? 'bg-[var(--primary)] text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <span className="sm:hidden">COMMANDE</span>
+            <span className="hidden sm:inline">BON DE COMMANDE</span>
+          </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
           <button
             type="button"
             onClick={() => setHistoryOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap sm:min-h-0"
           >
-            <History className="h-3.5 w-3.5" />
+            <History className="h-3.5 w-3.5 shrink-0" />
             <span>Historique ({history.length})</span>
           </button>
           <button
             type="button"
             onClick={() => archiveDocument(doc, false)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap sm:min-h-0"
           >
-            <Save className="h-3.5 w-3.5" />
+            <Save className="h-3.5 w-3.5 shrink-0" />
             <span>Sauvegarder</span>
           </button>
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap sm:min-h-0"
           >
-            <Printer className="h-3.5 w-3.5" />
+            <Printer className="h-3.5 w-3.5 shrink-0" />
             <span>Imprimer</span>
           </button>
           <button
             type="button"
             onClick={handleExportPDF}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-white hover:opacity-90 whitespace-nowrap"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-white hover:opacity-90 whitespace-nowrap sm:min-h-0"
           >
-            <FileText className="h-3.5 w-3.5" />
+            <FileText className="h-3.5 w-3.5 shrink-0" />
             <span>PDF</span>
           </button>
           <button
             type="button"
             onClick={handleExportExcel}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 whitespace-nowrap"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 whitespace-nowrap sm:min-h-0"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
             <span>Excel</span>
           </button>
           <button
             type="button"
             onClick={handleNewDocument}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-700 whitespace-nowrap"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-700 whitespace-nowrap sm:min-h-0"
           >
-            <FilePlus2 className="h-3.5 w-3.5" />
+            <FilePlus2 className="h-3.5 w-3.5 shrink-0" />
             <span>Nouveau</span>
           </button>
         </div>
@@ -654,7 +705,7 @@ export function FacturePage({
       {/* Feuille de facture */}
       <div className="print-clean-card overflow-hidden rounded-2xl border border-slate-200 bg-white">
         {/* En-tête */}
-        <div className="flex flex-col justify-between gap-6 border-b border-slate-200 bg-slate-50/70 p-6 md:flex-row md:items-start">
+        <div className="flex flex-col justify-between gap-5 border-b border-slate-200 bg-slate-50/70 p-4 sm:gap-6 sm:p-6 md:flex-row md:items-start">
           <div className="flex flex-1 flex-col gap-4 sm:flex-row">
             <div className="shrink-0">
               <input
@@ -665,12 +716,12 @@ export function FacturePage({
                 className="hidden"
               />
               {doc.logo ? (
-                <div className="flex flex-col items-center gap-1.5">
+                <div className="flex flex-col items-start gap-1.5 sm:items-center">
                   <button
                     type="button"
                     onClick={() => logoInputRef.current?.click()}
                     title="Changer le logo"
-                    className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5"
+                    className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 sm:h-24 sm:w-24"
                   >
                     <img
                       src={doc.logo}
@@ -690,7 +741,7 @@ export function FacturePage({
                 <button
                   type="button"
                   onClick={() => logoInputRef.current?.click()}
-                  className="no-print flex h-24 w-24 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 bg-white text-xs font-medium text-slate-500 transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)]"
+                  className="no-print flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 bg-white text-xs font-medium text-slate-500 transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)] sm:h-24 sm:w-24"
                 >
                   <Upload className="h-4 w-4" />
                   <span>Logo</span>
@@ -698,71 +749,107 @@ export function FacturePage({
               )}
             </div>
 
-            <div className="grid flex-1 grid-cols-1 gap-2">
+            <div className="grid flex-1 grid-cols-1 gap-2.5">
               <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--primary)]">
                 <Building2 className="h-3.5 w-3.5" />
                 <span>Prestataire</span>
               </div>
-              <input
-                type="text"
-                value={doc.emitter.name}
-                onChange={(e) =>
-                  setDoc((prev) => ({
-                    ...prev,
-                    emitter: { ...prev.emitter, name: e.target.value },
-                  }))
-                }
-                placeholder="Nom de l'entreprise"
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-bold text-slate-900 placeholder:font-normal focus:border-[var(--primary)] focus:outline-none"
-              />
-              <input
-                type="text"
-                value={doc.emitter.address}
-                onChange={(e) =>
-                  setDoc((prev) => ({
-                    ...prev,
-                    emitter: { ...prev.emitter, address: e.target.value },
-                  }))
-                }
-                placeholder="Adresse"
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:border-[var(--primary)] focus:outline-none"
-              />
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="facEmitterName"
+                  className="no-print mb-1 block text-xs font-semibold text-slate-600"
+                >
+                  Nom de l'entreprise (Prestataire)
+                </label>
                 <input
+                  id="facEmitterName"
                   type="text"
-                  value={doc.emitter.extra}
+                  value={doc.emitter.name}
                   onChange={(e) =>
                     setDoc((prev) => ({
                       ...prev,
-                      emitter: { ...prev.emitter, extra: e.target.value },
+                      emitter: { ...prev.emitter, name: e.target.value },
                     }))
                   }
-                  placeholder="Complément d'adresse"
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:border-[var(--primary)] focus:outline-none"
+                  placeholder="Nom de l'entreprise (ex : CamTech SARL)"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base font-bold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-[var(--primary)] focus:outline-none sm:py-1.5 sm:text-sm"
                 />
+              </div>
+              <div>
+                <label
+                  htmlFor="facEmitterAddress"
+                  className="no-print mb-1 block text-xs font-semibold text-slate-600"
+                >
+                  Adresse du prestataire
+                </label>
                 <input
-                  type="tel"
-                  value={doc.emitter.tel}
+                  id="facEmitterAddress"
+                  type="text"
+                  value={doc.emitter.address}
                   onChange={(e) =>
                     setDoc((prev) => ({
                       ...prev,
-                      emitter: { ...prev.emitter, tel: e.target.value },
+                      emitter: { ...prev.emitter, address: e.target.value },
                     }))
                   }
-                  placeholder="Téléphone"
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:border-[var(--primary)] focus:outline-none"
+                  placeholder="Adresse (rue, quartier, ville)"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base text-slate-700 placeholder:text-slate-400 focus:border-[var(--primary)] focus:outline-none sm:py-1.5 sm:text-xs"
                 />
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="facEmitterExtra"
+                    className="no-print mb-1 block text-xs font-semibold text-slate-600"
+                  >
+                    Complément d'adresse
+                  </label>
+                  <input
+                    id="facEmitterExtra"
+                    type="text"
+                    value={doc.emitter.extra}
+                    onChange={(e) =>
+                      setDoc((prev) => ({
+                        ...prev,
+                        emitter: { ...prev.emitter, extra: e.target.value },
+                      }))
+                    }
+                    placeholder="Bâtiment, BP, RCCM..."
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base text-slate-700 placeholder:text-slate-400 focus:border-[var(--primary)] focus:outline-none sm:py-1.5 sm:text-xs"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="facEmitterTel"
+                    className="no-print mb-1 block text-xs font-semibold text-slate-600"
+                  >
+                    Téléphone
+                  </label>
+                  <input
+                    id="facEmitterTel"
+                    type="tel"
+                    value={doc.emitter.tel}
+                    onChange={(e) =>
+                      setDoc((prev) => ({
+                        ...prev,
+                        emitter: { ...prev.emitter, tel: e.target.value },
+                      }))
+                    }
+                    placeholder="Téléphone (ex : +229 01 97 00 00 00)"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base text-slate-700 placeholder:text-slate-400 focus:border-[var(--primary)] focus:outline-none sm:py-1.5 sm:text-xs"
+                  />
+                </div>
               </div>
             </div>
           </div>
 
           {/* Titre et références */}
           <div className="w-full space-y-3 md:w-72 md:text-right">
-            <div className="font-display text-2xl font-extrabold tracking-tight text-[var(--primary)]">
-              {doc.mode === 'facture' ? 'FACTURE' : 'PRO FORMA'}
+            <div className="font-display text-xl font-extrabold tracking-tight text-[var(--primary)] sm:text-2xl">
+              {getModeTitle(doc.mode)}
             </div>
 
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-1">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-1">
               <div>
                 <label htmlFor="docNumber" className="mb-1 block text-left text-xs font-semibold text-slate-600 md:text-right">
                   N° de document
@@ -774,8 +861,8 @@ export function FacturePage({
                   onChange={(e) =>
                     setDoc((prev) => ({ ...prev, docNumber: e.target.value }))
                   }
-                  placeholder="PF-2026-001"
-                  className="font-mono-num w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 focus:border-[var(--primary)] focus:outline-none md:text-right"
+                  placeholder={`${getModePrefix(doc.mode)}-2026-001`}
+                  className="font-mono-num w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base font-semibold text-slate-900 focus:border-[var(--primary)] focus:outline-none sm:py-1.5 sm:text-sm md:text-right"
                 />
               </div>
 
@@ -788,7 +875,7 @@ export function FacturePage({
                   type="date"
                   value={doc.docDate}
                   onChange={(e) => handleDateChange(e.target.value)}
-                  className="font-mono-num w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-[var(--primary)] focus:outline-none md:text-right"
+                  className="font-mono-num w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base text-slate-800 focus:border-[var(--primary)] focus:outline-none sm:py-1.5 sm:text-sm md:text-right"
                 />
               </div>
             </div>
@@ -796,74 +883,235 @@ export function FacturePage({
         </div>
 
         {/* Corps du document */}
-        <div className="space-y-6 p-6">
+        <div className="space-y-5 p-4 sm:space-y-6 sm:p-6">
           {/* Bloc client */}
           <section className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
             <div className="mb-3 flex items-center gap-2 text-xs font-bold text-[var(--primary)]">
               <UserCheck className="h-3.5 w-3.5" />
-              <span>{doc.mode === 'facture' ? 'Facturé à' : 'Client'}</span>
+              <span>
+                {doc.mode === 'facture'
+                  ? 'Facturé à'
+                  : doc.mode === 'commande'
+                  ? 'Destinataire / Fournisseur'
+                  : 'Client'}
+              </span>
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <input
-                type="text"
-                list="clientDatalist"
-                value={doc.client.name}
-                onChange={(e) => handleClientNameChange(e.target.value)}
-                placeholder="Nom du client"
-                className="sm:col-span-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 placeholder:font-normal focus:border-[var(--primary)] focus:outline-none"
-              />
-              <input
-                type="text"
-                value={doc.client.address}
-                onChange={(e) =>
-                  setDoc((prev) => ({
-                    ...prev,
-                    client: { ...prev.client, address: e.target.value },
-                  }))
-                }
-                placeholder="Adresse"
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-[var(--primary)] focus:outline-none"
-              />
-              <input
-                type="text"
-                value={doc.client.extra}
-                onChange={(e) =>
-                  setDoc((prev) => ({
-                    ...prev,
-                    client: { ...prev.client, extra: e.target.value },
-                  }))
-                }
-                placeholder="Complément d'adresse / Tél"
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-[var(--primary)] focus:outline-none"
-              />
-              <input
-                type="text"
-                value={doc.client.ifu}
-                onChange={(e) =>
-                  setDoc((prev) => ({
-                    ...prev,
-                    client: { ...prev.client, ifu: e.target.value },
-                  }))
-                }
-                placeholder="IFU / N° fiscal (optionnel)"
-                className="sm:col-span-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-[var(--primary)] focus:outline-none"
-              />
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="facClientName"
+                  className="no-print mb-1 block text-xs font-semibold text-slate-600"
+                >
+                  Nom du client
+                </label>
+                <input
+                  id="facClientName"
+                  type="text"
+                  list="clientDatalist"
+                  value={doc.client.name}
+                  onChange={(e) => handleClientNameChange(e.target.value)}
+                  placeholder="Nom du client ou de la société"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-[var(--primary)] focus:outline-none sm:text-sm"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="facClientAddress"
+                  className="no-print mb-1 block text-xs font-semibold text-slate-600"
+                >
+                  Adresse du client
+                </label>
+                <input
+                  id="facClientAddress"
+                  type="text"
+                  value={doc.client.address}
+                  onChange={(e) =>
+                    setDoc((prev) => ({
+                      ...prev,
+                      client: { ...prev.client, address: e.target.value },
+                    }))
+                  }
+                  placeholder="Adresse (rue, quartier, ville)"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base text-slate-700 placeholder:text-slate-400 focus:border-[var(--primary)] focus:outline-none sm:text-sm"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="facClientExtra"
+                  className="no-print mb-1 block text-xs font-semibold text-slate-600"
+                >
+                  Complément d'adresse / Téléphone
+                </label>
+                <input
+                  id="facClientExtra"
+                  type="text"
+                  value={doc.client.extra}
+                  onChange={(e) =>
+                    setDoc((prev) => ({
+                      ...prev,
+                      client: { ...prev.client, extra: e.target.value },
+                    }))
+                  }
+                  placeholder="Bâtiment, BP ou téléphone"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base text-slate-700 placeholder:text-slate-400 focus:border-[var(--primary)] focus:outline-none sm:text-sm"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="facClientIfu"
+                  className="no-print mb-1 block text-xs font-semibold text-slate-600"
+                >
+                  IFU / N° fiscal (optionnel)
+                </label>
+                <input
+                  id="facClientIfu"
+                  type="text"
+                  value={doc.client.ifu}
+                  onChange={(e) =>
+                    setDoc((prev) => ({
+                      ...prev,
+                      client: { ...prev.client, ifu: e.target.value },
+                    }))
+                  }
+                  placeholder="Identifiant fiscal du client (optionnel)"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base text-slate-700 placeholder:text-slate-400 focus:border-[var(--primary)] focus:outline-none sm:text-sm"
+                />
+              </div>
             </div>
           </section>
 
           {/* Tableau des prestations */}
           <section>
-            <div className="overflow-x-auto rounded-xl border border-slate-200">
+            {/* Vue Mobile (cartes empilées sans scroll horizontal) */}
+            <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white md:hidden print:hidden">
+              {doc.items.map((item, idx) => {
+                const qtyKey = `${item.id}-qty`;
+                const priceKey = `${item.id}-price`;
+                const qtyVal = draftNumeric[qtyKey] ?? String(item.qty);
+                const priceVal = draftNumeric[priceKey] ?? String(item.price);
+                const lineTotal = clampNumber(item.qty) * clampNumber(item.price);
+
+                return (
+                  <div key={item.id} className="space-y-3 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold tracking-wide text-slate-500 uppercase">
+                        Ligne {idx + 1}
+                      </span>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => moveItemRow(item.id, -1)}
+                          aria-label="Monter cette ligne"
+                          className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-35"
+                        >
+                          <ArrowUp className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === doc.items.length - 1}
+                          onClick={() => moveItemRow(item.id, 1)}
+                          aria-label="Descendre cette ligne"
+                          className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-35"
+                        >
+                          <ArrowDown className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeItemRow(item.id)}
+                          aria-label="Supprimer cette ligne"
+                          className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-600">
+                        Description
+                      </label>
+                      <input
+                        type="text"
+                        list="itemDatalist"
+                        value={item.description}
+                        onChange={(e) =>
+                          handleItemDescriptionChange(item.id, e.target.value)
+                        }
+                        placeholder="Description de la prestation"
+                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-base text-slate-900 focus:border-[var(--primary)] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-600">
+                        Note (optionnelle)
+                      </label>
+                      <input
+                        type="text"
+                        value={item.note}
+                        onChange={(e) => updateItem(item.id, { note: e.target.value })}
+                        placeholder="Détails, référence, S/N..."
+                        className="w-full rounded-lg border border-slate-200 px-3 py-2 text-base text-slate-700 focus:border-[var(--primary)] focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-slate-600">
+                          Qté
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          inputMode="decimal"
+                          value={qtyVal}
+                          onChange={(e) => handleNumericChange(item.id, 'qty', e.target.value)}
+                          onBlur={() => handleNumericBlur(item.id, 'qty')}
+                          className="font-mono-num w-full rounded-lg border border-slate-200 px-3 py-2 text-right text-base text-slate-900 focus:border-[var(--primary)] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-slate-600">
+                          Prix unitaire ({currLabel})
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          inputMode="decimal"
+                          value={priceVal}
+                          onChange={(e) => handleNumericChange(item.id, 'price', e.target.value)}
+                          onBlur={() => handleNumericBlur(item.id, 'price')}
+                          className="font-mono-num w-full rounded-lg border border-slate-200 px-3 py-2 text-right text-base text-slate-900 focus:border-[var(--primary)] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-sm">
+                      <span className="font-medium text-slate-500">Total HT</span>
+                      <span className="font-mono-num font-bold text-slate-900">
+                        {fmtMoney.format(lineTotal)} {currLabel}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Vue Desktop & Impression */}
+            <div className="hidden overflow-x-auto rounded-xl border border-slate-200 md:block print:block">
               <table className="w-full min-w-[720px] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                     <th className="no-print w-8 px-2 py-3"></th>
                     <th className="px-3 py-3">Description</th>
-                    <th className="px-3 py-3 w-48">Note</th>
-                    <th className="px-3 py-3 w-24 text-right">Qté</th>
-                    <th className="px-3 py-3 w-36 text-right">Prix unitaire HT</th>
-                    <th className="px-3 py-3 w-36 text-right">Total HT</th>
+                    <th className="w-48 px-3 py-3">Note</th>
+                    <th className="w-24 px-3 py-3 text-right">Qté</th>
+                    <th className="w-36 px-3 py-3 text-right">Prix unitaire HT</th>
+                    <th className="w-36 px-3 py-3 text-right">Total HT</th>
                     <th className="no-print w-16 px-2 py-3 text-right"></th>
                   </tr>
                 </thead>
@@ -963,7 +1211,7 @@ export function FacturePage({
                   items: [...prev.items, createEmptyItem()],
                 }))
               }
-              className="no-print mt-3 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+              className="no-print mt-3 inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-0 sm:w-auto"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Ajouter une ligne</span>
@@ -971,8 +1219,8 @@ export function FacturePage({
           </section>
 
           {/* Totaux & Paramètres TVA/Devise */}
-          <div className="flex flex-col justify-between gap-6 border-t border-slate-100 pt-6 md:flex-row md:items-start">
-            <div className="no-print flex flex-wrap items-center gap-4">
+          <div className="flex flex-col justify-between gap-5 border-t border-slate-100 pt-5 sm:gap-6 sm:pt-6 md:flex-row md:items-start">
+            <div className="no-print grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center sm:gap-4">
               <div>
                 <label htmlFor="vatRate" className="mb-1 block text-xs font-semibold text-slate-600">
                   TVA (%)
@@ -989,7 +1237,7 @@ export function FacturePage({
                       vatRate: clampNumber(e.target.value),
                     }))
                   }
-                  className="font-mono-num w-28 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-[var(--primary)] focus:outline-none"
+                  className="font-mono-num w-full rounded-lg border border-slate-200 px-3 py-2 text-base text-slate-900 focus:border-[var(--primary)] focus:outline-none sm:w-28 sm:text-sm"
                 />
               </div>
 
@@ -1002,7 +1250,7 @@ export function FacturePage({
                   type="text"
                   value={doc.currency}
                   onChange={(e) => setDoc((prev) => ({ ...prev, currency: e.target.value }))}
-                  className="w-28 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-[var(--primary)] focus:outline-none"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-base font-semibold text-slate-900 focus:border-[var(--primary)] focus:outline-none sm:w-28 sm:text-sm"
                 />
               </div>
             </div>
@@ -1035,7 +1283,7 @@ export function FacturePage({
 
           {/* Signature */}
           <div className="flex flex-col justify-between gap-6 border-t border-slate-100 pt-6 sm:flex-row sm:items-end">
-            <div className="w-56">
+            <div className="w-full sm:w-56">
               <p className="text-xs font-semibold text-slate-600">Signature &amp; Cachet</p>
               <div className="mt-10 border-t border-dashed border-slate-300 pt-1.5 text-xs text-slate-400">
                 Nom &amp; Cachet
@@ -1097,7 +1345,7 @@ export function FacturePage({
                 onChange={(e) => setHistorySearch(e.target.value)}
                 placeholder="Rechercher par N°, client, date..."
                 autoFocus
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-[var(--primary)] focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-base focus:border-[var(--primary)] focus:outline-none sm:text-sm"
               />
             </div>
 
@@ -1130,7 +1378,7 @@ export function FacturePage({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono-num text-sm font-bold text-slate-900">
-                          {item.mode === 'facture' ? 'FACTURE' : 'PRO FORMA'} — {item.docNumber || '?'}
+                          {getModeTitle(item.mode)} — {item.docNumber || '?'}
                         </span>
                       </div>
                       <p className="mt-1 text-xs text-slate-600">
@@ -1146,14 +1394,14 @@ export function FacturePage({
                         <button
                           type="button"
                           onClick={() => handleLoadHistoryItem(item)}
-                          className="flex-1 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+                          className="min-h-[40px] flex-1 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
                         >
                           Charger
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteHistoryItem(item)}
-                          className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                          className="min-h-[40px] rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
                         >
                           Supprimer
                         </button>

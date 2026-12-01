@@ -212,9 +212,14 @@ export function exportInvoicePDF(params: {
     doc.text(doc.splitTextToSize(line, maxEmitterW).slice(0, 1), logoEndX, 18 + idx * 4.5);
   });
 
-  const title = data.mode === 'facture' ? 'FACTURE' : 'PRO FORMA';
+  const title =
+    data.mode === 'facture'
+      ? 'FACTURE'
+      : data.mode === 'commande'
+      ? 'BON DE COMMANDE'
+      : 'PRO FORMA';
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(18);
+  doc.setFontSize(data.mode === 'commande' ? 14 : 18);
   doc.text(title, pageW - margin, 13, { align: 'right' });
 
   doc.setFont('helvetica', 'normal');
@@ -239,7 +244,13 @@ export function exportInvoicePDF(params: {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.5);
   doc.setTextColor(secondaryColor[0], secondaryColor[1], secondaryColor[2]);
-  doc.text(data.mode === 'facture' ? 'FACTURÉ À' : 'CLIENT', margin + 4, y + 6);
+  const recipientLabel =
+    data.mode === 'facture'
+      ? 'FACTURÉ À'
+      : data.mode === 'commande'
+      ? 'DESTINATAIRE / FOURNISSEUR'
+      : 'CLIENT';
+  doc.text(recipientLabel, margin + 4, y + 6);
 
   doc.setTextColor(15, 23, 42);
   doc.setFontSize(10);
@@ -342,6 +353,7 @@ export function exportInvoicePDF(params: {
   doc.text(data.emitter.name || 'Votre entreprise', pageW / 2, 288, { align: 'center' });
 
   const safeNum = (data.docNumber || 'document').replace(/[^a-zA-Z0-9_-]/g, '_');
-  doc.save(`${title}_${safeNum}.pdf`);
+  const safeTitle = title.replace(/\s+/g, '_');
+  doc.save(`${safeTitle}_${safeNum}.pdf`);
   return { logoWarning };
 }

@@ -2,5 +2,7 @@
   "name": "CamSuite",
   "description": "Suite de gestion d'entretien de caméras de surveillance et de facturation Pro Forma / Facture avec export PDF et Excel.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

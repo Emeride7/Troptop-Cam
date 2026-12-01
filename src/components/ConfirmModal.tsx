@@ -67,7 +67,7 @@ export function ConfirmModal({ open, options, onConfirm, onCancel }: ConfirmModa
             type="button"
             onClick={onCancel}
             aria-label="Fermer"
-            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-4 w-4" />
           </button>
@@ -88,7 +88,7 @@ export function ConfirmModal({ open, options, onConfirm, onCancel }: ConfirmModa
               onChange={(e) => setTypedText(e.target.value)}
               placeholder={options.requireExactText}
               autoFocus
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono-num focus:border-[var(--primary)] focus:outline-none"
+              className="font-mono-num w-full rounded-lg border border-slate-300 px-3 py-2 text-base focus:border-[var(--primary)] focus:outline-none sm:text-sm"
             />
           </div>
         )}
@@ -97,7 +97,7 @@ export function ConfirmModal({ open, options, onConfirm, onCancel }: ConfirmModa
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+            className="min-h-[44px] flex-1 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 sm:flex-none"
           >
             {options.cancelLabel || 'Annuler'}
           </button>
@@ -105,7 +105,7 @@ export function ConfirmModal({ open, options, onConfirm, onCancel }: ConfirmModa
             type="button"
             disabled={!canConfirm}
             onClick={onConfirm}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+            className={`min-h-[44px] flex-1 rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none ${
               options.danger
                 ? 'bg-red-600 hover:bg-red-700'
                 : 'bg-[var(--primary)] hover:opacity-90'

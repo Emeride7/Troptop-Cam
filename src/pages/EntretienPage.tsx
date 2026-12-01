@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   Building2,
   Camera,
   CheckCircle2,
@@ -735,64 +737,85 @@ export function EntretienPage({
     showToast('Ordre mis à jour.', 'success');
   }
 
+  function moveCamera(id: number, direction: -1 | 1) {
+    if (tableSearch.trim() || statusFilter !== 'all') {
+      showToast('Effacez les filtres pour réorganiser les lignes.', 'info');
+      return;
+    }
+    setData((prev) => {
+      const list = [...prev.cameras];
+      const idx = list.findIndex((c) => c.id === id);
+      const targetIdx = idx + direction;
+      if (idx === -1 || targetIdx < 0 || targetIdx >= list.length) return prev;
+      const [moved] = list.splice(idx, 1);
+      list.splice(targetIdx, 0, moved);
+      return { ...prev, cameras: list };
+    });
+  }
+
+  const isFiltered = Boolean(tableSearch.trim() || statusFilter !== 'all');
+
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
       {/* Barre d'actions du module */}
-      <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+      <div className="no-print mb-5 flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3.5 sm:mb-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4 sm:py-3">
         <div>
-          <h1 className="text-lg font-bold text-slate-900">Rapport d'entretien caméras</h1>
+          <h1 className="text-base font-bold text-slate-900 sm:text-lg">
+            Rapport d'entretien caméras
+          </h1>
           <p className="text-xs text-slate-500">
-            Sauvegarde automatique locale · Glisser-déposer pour réordonner
+            Sauvegarde automatique locale
+            <span className="hidden md:inline"> · Glisser-déposer pour réordonner</span>
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           <button
             type="button"
             onClick={() => setHistoryOpen(true)}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
+            className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap sm:min-h-0 sm:px-3.5"
           >
-            <History className="h-4 w-4" />
+            <History className="h-4 w-4 shrink-0" />
             <span>Historique ({reports.length})</span>
           </button>
           <button
             type="button"
             onClick={() => archiveCurrentReport(false)}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
+            className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap sm:min-h-0 sm:px-3.5"
           >
-            <Download className="h-4 w-4" />
+            <Download className="h-4 w-4 shrink-0" />
             <span>Archiver</span>
           </button>
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap"
+            className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap sm:min-h-0 sm:px-3.5"
           >
-            <Printer className="h-4 w-4" />
+            <Printer className="h-4 w-4 shrink-0" />
             <span>Imprimer</span>
           </button>
           <button
             type="button"
             onClick={handleExportPDF}
-            className="inline-flex items-center gap-2 rounded-lg bg-[var(--primary)] px-3.5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 whitespace-nowrap"
+            className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90 whitespace-nowrap sm:min-h-0 sm:px-3.5"
           >
-            <FileText className="h-4 w-4" />
+            <FileText className="h-4 w-4 shrink-0" />
             <span>Export PDF</span>
           </button>
           <button
             type="button"
             onClick={handleNewReport}
-            className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-amber-700 whitespace-nowrap"
+            className="col-span-2 inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-amber-700 whitespace-nowrap sm:col-span-1 sm:min-h-0 sm:px-3.5"
           >
-            <FilePlus2 className="h-4 w-4" />
+            <FilePlus2 className="h-4 w-4 shrink-0" />
             <span>Nouveau rapport</span>
           </button>
         </div>
       </div>
 
       {/* Blocs Prestataire et Client */}
-      <div className="mb-6 grid grid-cols-1 gap-5 md:grid-cols-2">
-        <section className="print-clean-card rounded-xl border border-slate-200 bg-white p-5">
+      <div className="mb-5 grid grid-cols-1 gap-4 sm:mb-6 sm:gap-5 md:grid-cols-2">
+        <section className="print-clean-card rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
           <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2 text-sm font-bold text-[var(--primary)]">
               <Building2 className="h-4 w-4" />
@@ -848,159 +871,250 @@ export function EntretienPage({
               )}
             </div>
 
-            <div className="grid flex-1 grid-cols-1 gap-2.5">
-              <input
-                type="text"
-                value={data.company.name}
-                onChange={(e) =>
-                  setData((prev) => ({
-                    ...prev,
-                    company: { ...prev.company, name: e.target.value },
-                  }))
-                }
-                placeholder="Nom de l'entreprise"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-900 placeholder:font-normal focus:border-[var(--primary)] focus:outline-none"
-              />
-              <input
-                type="text"
-                value={data.company.address}
-                onChange={(e) =>
-                  setData((prev) => ({
-                    ...prev,
-                    company: { ...prev.company, address: e.target.value },
-                  }))
-                }
-                placeholder="Adresse"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 focus:border-[var(--primary)] focus:outline-none"
-              />
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="grid flex-1 grid-cols-1 gap-3">
+              <div>
+                <label
+                  htmlFor="entCompanyName"
+                  className="no-print mb-1 block text-xs font-semibold text-slate-600"
+                >
+                  Nom de l'entreprise (Prestataire)
+                </label>
                 <input
+                  id="entCompanyName"
                   type="text"
-                  value={data.company.extra}
+                  value={data.company.name}
                   onChange={(e) =>
                     setData((prev) => ({
                       ...prev,
-                      company: { ...prev.company, extra: e.target.value },
+                      company: { ...prev.company, name: e.target.value },
                     }))
                   }
-                  placeholder="Complément d'adresse"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 focus:border-[var(--primary)] focus:outline-none"
+                  placeholder="Nom de l'entreprise (ex : CamTech SARL)"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-base font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-[var(--primary)] focus:outline-none sm:text-sm"
                 />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="entCompanyAddress"
+                  className="no-print mb-1 block text-xs font-semibold text-slate-600"
+                >
+                  Adresse du prestataire
+                </label>
                 <input
-                  type="tel"
-                  value={data.company.tel}
+                  id="entCompanyAddress"
+                  type="text"
+                  value={data.company.address}
                   onChange={(e) =>
                     setData((prev) => ({
                       ...prev,
-                      company: { ...prev.company, tel: e.target.value },
+                      company: { ...prev.company, address: e.target.value },
                     }))
                   }
-                  placeholder="Téléphone"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 focus:border-[var(--primary)] focus:outline-none"
+                  placeholder="Adresse (rue, quartier, ville)"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-base text-slate-700 placeholder:text-slate-400 focus:border-[var(--primary)] focus:outline-none sm:text-sm"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="entCompanyExtra"
+                    className="no-print mb-1 block text-xs font-semibold text-slate-600"
+                  >
+                    Complément d'adresse
+                  </label>
+                  <input
+                    id="entCompanyExtra"
+                    type="text"
+                    value={data.company.extra}
+                    onChange={(e) =>
+                      setData((prev) => ({
+                        ...prev,
+                        company: { ...prev.company, extra: e.target.value },
+                      }))
+                    }
+                    placeholder="Bâtiment, BP, étage..."
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-base text-slate-700 placeholder:text-slate-400 focus:border-[var(--primary)] focus:outline-none sm:text-sm"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="entCompanyTel"
+                    className="no-print mb-1 block text-xs font-semibold text-slate-600"
+                  >
+                    Téléphone
+                  </label>
+                  <input
+                    id="entCompanyTel"
+                    type="tel"
+                    value={data.company.tel}
+                    onChange={(e) =>
+                      setData((prev) => ({
+                        ...prev,
+                        company: { ...prev.company, tel: e.target.value },
+                      }))
+                    }
+                    placeholder="Téléphone (ex : +229 01 97 00 00 00)"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-base text-slate-700 placeholder:text-slate-400 focus:border-[var(--primary)] focus:outline-none sm:text-sm"
+                  />
+                </div>
               </div>
             </div>
           </div>
         </section>
 
-        <section className="print-clean-card rounded-xl border border-slate-200 bg-white p-5">
+        <section className="print-clean-card rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
           <div className="mb-4 flex items-center gap-2 border-b border-slate-100 pb-3 text-sm font-bold text-[var(--primary)]">
             <UserCheck className="h-4 w-4" />
             <h2>Client</h2>
           </div>
-          <div className="grid grid-cols-1 gap-2.5">
-            <input
-              type="text"
-              value={data.client.name}
-              onChange={(e) =>
-                setData((prev) => ({
-                  ...prev,
-                  client: { ...prev.client, name: e.target.value },
-                }))
-              }
-              placeholder="Nom du client"
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-900 placeholder:font-normal focus:border-[var(--primary)] focus:outline-none"
-            />
-            <input
-              type="text"
-              value={data.client.address}
-              onChange={(e) =>
-                setData((prev) => ({
-                  ...prev,
-                  client: { ...prev.client, address: e.target.value },
-                }))
-              }
-              placeholder="Adresse"
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 focus:border-[var(--primary)] focus:outline-none"
-            />
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3">
+            <div>
+              <label
+                htmlFor="entClientName"
+                className="no-print mb-1 block text-xs font-semibold text-slate-600"
+              >
+                Nom du client
+              </label>
               <input
+                id="entClientName"
                 type="text"
-                value={data.client.extra}
+                value={data.client.name}
                 onChange={(e) =>
                   setData((prev) => ({
                     ...prev,
-                    client: { ...prev.client, extra: e.target.value },
+                    client: { ...prev.client, name: e.target.value },
                   }))
                 }
-                placeholder="Complément d'adresse"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 focus:border-[var(--primary)] focus:outline-none"
+                placeholder="Nom du client ou de la société"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-base font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-[var(--primary)] focus:outline-none sm:text-sm"
               />
+            </div>
+
+            <div>
+              <label
+                htmlFor="entClientAddress"
+                className="no-print mb-1 block text-xs font-semibold text-slate-600"
+              >
+                Adresse du client
+              </label>
               <input
-                type="tel"
-                value={data.client.tel}
+                id="entClientAddress"
+                type="text"
+                value={data.client.address}
                 onChange={(e) =>
                   setData((prev) => ({
                     ...prev,
-                    client: { ...prev.client, tel: e.target.value },
+                    client: { ...prev.client, address: e.target.value },
                   }))
                 }
-                placeholder="Téléphone"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 focus:border-[var(--primary)] focus:outline-none"
+                placeholder="Adresse (rue, quartier, ville)"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-base text-slate-700 placeholder:text-slate-400 focus:border-[var(--primary)] focus:outline-none sm:text-sm"
               />
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="entClientExtra"
+                  className="no-print mb-1 block text-xs font-semibold text-slate-600"
+                >
+                  Complément d'adresse
+                </label>
+                <input
+                  id="entClientExtra"
+                  type="text"
+                  value={data.client.extra}
+                  onChange={(e) =>
+                    setData((prev) => ({
+                      ...prev,
+                      client: { ...prev.client, extra: e.target.value },
+                    }))
+                  }
+                  placeholder="Bâtiment, BP, site..."
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-base text-slate-700 placeholder:text-slate-400 focus:border-[var(--primary)] focus:outline-none sm:text-sm"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="entClientTel"
+                  className="no-print mb-1 block text-xs font-semibold text-slate-600"
+                >
+                  Téléphone
+                </label>
+                <input
+                  id="entClientTel"
+                  type="tel"
+                  value={data.client.tel}
+                  onChange={(e) =>
+                    setData((prev) => ({
+                      ...prev,
+                      client: { ...prev.client, tel: e.target.value },
+                    }))
+                  }
+                  placeholder="Téléphone du client"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-base text-slate-700 placeholder:text-slate-400 focus:border-[var(--primary)] focus:outline-none sm:text-sm"
+                />
+              </div>
             </div>
           </div>
         </section>
       </div>
 
       {/* Statistiques */}
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="print-clean-card flex items-center justify-between rounded-xl border border-slate-200 bg-white px-5 py-4">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Total caméras</p>
-            <p className="mt-1 font-mono-num text-2xl font-bold text-slate-900">{stats.total}</p>
+      <div className="mb-5 grid grid-cols-3 gap-2 sm:mb-6 sm:gap-4">
+        <div className="print-clean-card flex items-center justify-between rounded-xl border border-slate-200 bg-white p-3 sm:px-5 sm:py-4">
+          <div className="min-w-0">
+            <p className="truncate text-[11px] font-medium text-slate-500 sm:text-xs">
+              <span className="sm:hidden">Total</span>
+              <span className="hidden sm:inline">Total caméras</span>
+            </p>
+            <p className="mt-0.5 font-mono-num text-xl font-bold text-slate-900 sm:mt-1 sm:text-2xl">
+              {stats.total}
+            </p>
           </div>
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--primary)]">
+          <div className="hidden h-10 w-10 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--primary)] sm:flex">
             <Video className="h-5 w-5" />
           </div>
         </div>
 
-        <div className="print-clean-card flex items-center justify-between rounded-xl border border-slate-200 bg-white px-5 py-4">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Fonctionnelles</p>
-            <p className="mt-1 font-mono-num text-2xl font-bold text-emerald-700">{stats.working}</p>
+        <div className="print-clean-card flex items-center justify-between rounded-xl border border-slate-200 bg-white p-3 sm:px-5 sm:py-4">
+          <div className="min-w-0">
+            <p className="truncate text-[11px] font-medium text-slate-500 sm:text-xs">
+              <span className="sm:hidden">Bon état</span>
+              <span className="hidden sm:inline">Fonctionnelles</span>
+            </p>
+            <p className="mt-0.5 font-mono-num text-xl font-bold text-emerald-700 sm:mt-1 sm:text-2xl">
+              {stats.working}
+            </p>
           </div>
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+          <div className="hidden h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 sm:flex">
             <CheckCircle2 className="h-5 w-5" />
           </div>
         </div>
 
-        <div className="print-clean-card flex items-center justify-between rounded-xl border border-slate-200 bg-white px-5 py-4">
-          <div>
-            <p className="text-xs font-medium text-slate-500">Non fonctionnelles</p>
-            <p className="mt-1 font-mono-num text-2xl font-bold text-red-700">{stats.faulty}</p>
+        <div className="print-clean-card flex items-center justify-between rounded-xl border border-slate-200 bg-white p-3 sm:px-5 sm:py-4">
+          <div className="min-w-0">
+            <p className="truncate text-[11px] font-medium text-slate-500 sm:text-xs">
+              <span className="sm:hidden">Anomalies</span>
+              <span className="hidden sm:inline">Non fonctionnelles</span>
+            </p>
+            <p className="mt-0.5 font-mono-num text-xl font-bold text-red-700 sm:mt-1 sm:text-2xl">
+              {stats.faulty}
+            </p>
           </div>
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-red-50 text-red-600">
+          <div className="hidden h-10 w-10 items-center justify-center rounded-lg bg-red-50 text-red-600 sm:flex">
             <AlertTriangle className="h-5 w-5" />
           </div>
         </div>
       </div>
 
       {/* Panneau principal : Formulaire (gauche) + Tableau (droite) */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-12">
         {/* Formulaire + Configuration (masqué à l'impression) */}
-        <div ref={formCardRef} className="no-print space-y-6 lg:col-span-4">
-          <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <div ref={formCardRef} className="no-print space-y-5 sm:space-y-6 lg:col-span-4">
+          <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
             <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
                 <Camera className="h-4 w-4 text-[var(--primary)]" />
@@ -1031,7 +1145,7 @@ export function EntretienPage({
                   value={camName}
                   onChange={(e) => setCamName(e.target.value)}
                   placeholder="ex : Caméra 12"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-[var(--primary)] focus:outline-none"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-base focus:border-[var(--primary)] focus:outline-none sm:text-sm"
                 />
               </div>
 
@@ -1046,7 +1160,7 @@ export function EntretienPage({
                     value={camModel}
                     onChange={(e) => setCamModel(e.target.value)}
                     placeholder="ex : DS-2CD2143"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs focus:border-[var(--primary)] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-base focus:border-[var(--primary)] focus:outline-none sm:text-xs"
                   />
                 </div>
                 <div>
@@ -1059,7 +1173,7 @@ export function EntretienPage({
                     value={camSerial}
                     onChange={(e) => setCamSerial(e.target.value)}
                     placeholder="ex : SN-88412"
-                    className="font-mono-num w-full rounded-lg border border-slate-200 px-3 py-2 text-xs focus:border-[var(--primary)] focus:outline-none"
+                    className="font-mono-num w-full rounded-lg border border-slate-200 px-3 py-2 text-base focus:border-[var(--primary)] focus:outline-none sm:text-xs"
                   />
                 </div>
               </div>
@@ -1074,7 +1188,7 @@ export function EntretienPage({
                     required
                     value={camEmplacement}
                     onChange={(e) => setCamEmplacement(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-[var(--primary)] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base focus:border-[var(--primary)] focus:outline-none sm:text-sm"
                   >
                     <option value="">Sélectionner un emplacement</option>
                     {data.emplacements.map((emp) => (
@@ -1093,7 +1207,7 @@ export function EntretienPage({
                     id="camEtat"
                     value={camEtat}
                     onChange={(e) => handleEtatChange(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-[var(--primary)] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base focus:border-[var(--primary)] focus:outline-none sm:text-sm"
                   >
                     {data.statuses.map((st) => (
                       <option key={st.label} value={st.label}>
@@ -1114,7 +1228,7 @@ export function EntretienPage({
                   value={camComment}
                   onChange={(e) => setCamComment(e.target.value)}
                   placeholder="Observations terrain, hauteur, accès, câble..."
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-700 focus:border-[var(--primary)] focus:outline-none"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-base text-slate-700 focus:border-[var(--primary)] focus:outline-none sm:text-xs"
                 />
               </div>
 
@@ -1127,14 +1241,14 @@ export function EntretienPage({
                     {camProblemes.length}/3
                   </span>
                 </div>
-                <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/70 p-2.5">
+                <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/70 p-2 sm:max-h-40 sm:space-y-1.5 sm:p-2.5">
                   {data.problemes.map((prob) => {
                     const checked = camProblemes.includes(prob);
                     const disabled = isStatusFunctional(camEtat);
                     return (
                       <label
                         key={prob}
-                        className={`flex cursor-pointer items-start gap-2 rounded px-1.5 py-1 text-xs ${
+                        className={`flex cursor-pointer items-start gap-2.5 rounded px-2 py-2 text-sm sm:gap-2 sm:px-1.5 sm:py-1 sm:text-xs ${
                           disabled ? 'cursor-not-allowed opacity-55' : 'hover:bg-white'
                         }`}
                       >
@@ -1143,7 +1257,7 @@ export function EntretienPage({
                           checked={checked}
                           disabled={disabled}
                           onChange={() => toggleProblem(prob)}
-                          className="mt-0.5 rounded border-slate-300 text-[var(--primary)]"
+                          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[var(--primary)] sm:h-3.5 sm:w-3.5"
                         />
                         <span className="text-slate-700">{prob}</span>
                       </label>
@@ -1161,14 +1275,14 @@ export function EntretienPage({
                     {camActions.length}/3
                   </span>
                 </div>
-                <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/70 p-2.5">
+                <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/70 p-2 sm:max-h-40 sm:space-y-1.5 sm:p-2.5">
                   {data.actions.map((action) => {
                     const checked = camActions.includes(action);
                     const disabled = isStatusFunctional(camEtat);
                     return (
                       <label
                         key={action}
-                        className={`flex cursor-pointer items-start gap-2 rounded px-1.5 py-1 text-xs ${
+                        className={`flex cursor-pointer items-start gap-2.5 rounded px-2 py-2 text-sm sm:gap-2 sm:px-1.5 sm:py-1 sm:text-xs ${
                           disabled ? 'cursor-not-allowed opacity-55' : 'hover:bg-white'
                         }`}
                       >
@@ -1177,7 +1291,7 @@ export function EntretienPage({
                           checked={checked}
                           disabled={disabled}
                           onChange={() => toggleAction(action)}
-                          className="mt-0.5 rounded border-slate-300 text-[var(--primary)]"
+                          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[var(--primary)] sm:h-3.5 sm:w-3.5"
                         />
                         <span className="text-slate-700">{action}</span>
                       </label>
@@ -1188,7 +1302,7 @@ export function EntretienPage({
 
               <button
                 type="submit"
-                className="w-full rounded-lg bg-[var(--primary)] px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                className="min-h-[44px] w-full rounded-lg bg-[var(--primary)] px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
               >
                 {editingCameraId !== null ? 'Mettre à jour la caméra' : 'Enregistrer la caméra'}
               </button>
@@ -1196,7 +1310,7 @@ export function EntretienPage({
           </section>
 
           {/* Configuration des listes et pont Facturation */}
-          <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+          <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
             <h3 className="border-b border-slate-100 pb-3 text-sm font-bold text-slate-900">
               Listes &amp; Facturation
             </h3>
@@ -1218,14 +1332,14 @@ export function EntretienPage({
                       }
                     }}
                     placeholder="ex : Toit"
-                    className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:border-[var(--primary)] focus:outline-none"
+                    className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-base focus:border-[var(--primary)] focus:outline-none sm:py-1.5 sm:text-xs"
                   />
                   <button
                     type="button"
                     onClick={() =>
                       addUniqueToList('emplacements', newEmplacement, () => setNewEmplacement(''))
                     }
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 sm:min-h-0 sm:px-3"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Ajouter</span>
@@ -1250,12 +1364,12 @@ export function EntretienPage({
                         }
                       }}
                       placeholder="ex : En maintenance, Hors service"
-                      className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:border-[var(--primary)] focus:outline-none"
+                      className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-base focus:border-[var(--primary)] focus:outline-none sm:py-1.5 sm:text-xs"
                     />
                     <button
                       type="button"
                       onClick={addNewStatus}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                      className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 sm:min-h-0 sm:px-3"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       <span>Ajouter</span>
@@ -1265,7 +1379,7 @@ export function EntretienPage({
                     aria-label="Catégorie du nouvel état"
                     value={newStatusFunctional ? 'functional' : 'faulty'}
                     onChange={(e) => setNewStatusFunctional(e.target.value === 'functional')}
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700 focus:border-[var(--primary)] focus:outline-none"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-base text-slate-700 focus:border-[var(--primary)] focus:outline-none sm:py-1.5 sm:text-xs"
                   >
                     <option value="faulty">Compté comme : Non fonctionnelle (anomalie / panne)</option>
                     <option value="functional">Compté comme : Fonctionnelle</option>
@@ -1289,14 +1403,14 @@ export function EntretienPage({
                       }
                     }}
                     placeholder="ex : Optique rayée"
-                    className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:border-[var(--primary)] focus:outline-none"
+                    className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-base focus:border-[var(--primary)] focus:outline-none sm:py-1.5 sm:text-xs"
                   />
                   <button
                     type="button"
                     onClick={() =>
                       addUniqueToList('problemes', newProbleme, () => setNewProbleme(''))
                     }
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 sm:min-h-0 sm:px-3"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Ajouter</span>
@@ -1320,12 +1434,12 @@ export function EntretienPage({
                       }
                     }}
                     placeholder="ex : Changement alimentation"
-                    className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:border-[var(--primary)] focus:outline-none"
+                    className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-base focus:border-[var(--primary)] focus:outline-none sm:py-1.5 sm:text-xs"
                   />
                   <button
                     type="button"
                     onClick={() => addUniqueToList('actions', newAction, () => setNewAction(''))}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 sm:min-h-0 sm:px-3"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>Ajouter</span>
@@ -1342,7 +1456,7 @@ export function EntretienPage({
                   rows={3}
                   value={data.bonNote}
                   onChange={(e) => setData((prev) => ({ ...prev, bonNote: e.target.value }))}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-700 focus:border-[var(--primary)] focus:outline-none"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-base text-slate-700 focus:border-[var(--primary)] focus:outline-none sm:text-xs"
                 />
               </div>
             </div>
@@ -1351,7 +1465,7 @@ export function EntretienPage({
               <button
                 type="button"
                 onClick={handleCreateInvoice}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
               >
                 <FileText className="h-4 w-4" />
                 <span>Créer une facture à partir du rapport</span>
@@ -1359,7 +1473,7 @@ export function EntretienPage({
               <button
                 type="button"
                 onClick={handleResetToDefault}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-4 py-2 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-4 py-2 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Réinitialiser aux valeurs par défaut</span>
@@ -1370,20 +1484,20 @@ export function EntretienPage({
 
         {/* Tableau des caméras */}
         <section className="print-full-width print-clean-card rounded-xl border border-slate-200 bg-white lg:col-span-8">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5 sm:py-4">
             <h2 className="text-base font-bold text-slate-900">
               Liste des caméras ({filteredCameras.length})
             </h2>
 
-            <div className="no-print flex flex-wrap items-center gap-2">
-              <div className="relative">
+            <div className="no-print flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+              <div className="relative w-full sm:w-44">
                 <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                 <input
                   type="search"
                   value={tableSearch}
                   onChange={(e) => setTableSearch(e.target.value)}
                   placeholder="Filtrer..."
-                  className="w-44 rounded-lg border border-slate-200 py-1.5 pr-3 pl-8 text-xs focus:border-[var(--primary)] focus:outline-none"
+                  className="w-full rounded-lg border border-slate-200 py-2 pr-3 pl-8 text-base focus:border-[var(--primary)] focus:outline-none sm:py-1.5 sm:text-xs"
                 />
               </div>
 
@@ -1393,7 +1507,7 @@ export function EntretienPage({
                     key={status}
                     type="button"
                     onClick={() => setStatusFilter(status)}
-                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                    className={`min-h-[34px] rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap sm:min-h-0 ${
                       statusFilter === status
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -1406,7 +1520,124 @@ export function EntretienPage({
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Vue Mobile (cartes empilées sans scroll horizontal) */}
+          <div className="divide-y divide-slate-200 md:hidden print:hidden">
+            {filteredCameras.length === 0 ? (
+              <p className="px-4 py-10 text-center text-sm text-slate-500">
+                Aucune caméra ne correspond à votre recherche.
+              </p>
+            ) : (
+              filteredCameras.map((cam, idx) => {
+                const functional = isStatusFunctional(cam.etat);
+                const showProblems =
+                  cam.problemes.length > 0 &&
+                  (!functional || cam.problemes.some((p) => p !== 'RAS'));
+
+                return (
+                  <article key={cam.id} className="space-y-2.5 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-bold text-slate-900">{cam.name}</h3>
+                        <p className="text-xs font-medium text-slate-600">{cam.emplacement}</p>
+                        {(cam.model || cam.serialNumber) && (
+                          <p className="mt-0.5 font-mono-num text-xs text-slate-500">
+                            {[
+                              cam.model,
+                              cam.serialNumber ? `S/N: ${cam.serialNumber}` : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="shrink-0">
+                        {functional ? (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            <span>{cam.etat}</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700">
+                            <AlertTriangle className="h-3.5 w-3.5" />
+                            <span>{cam.etat}</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {(showProblems || cam.actions.length > 0 || cam.comment?.trim()) && (
+                      <div className="space-y-1 text-xs text-slate-600">
+                        {showProblems && (
+                          <p>
+                            <span className="font-semibold text-slate-700">Problème(s) : </span>
+                            {cam.problemes.join(', ')}
+                          </p>
+                        )}
+                        {cam.actions.length > 0 && (
+                          <p>
+                            <span className="font-semibold text-slate-700">Actions : </span>
+                            {cam.actions.join(', ')}
+                          </p>
+                        )}
+                        {cam.comment?.trim() && (
+                          <p>
+                            <span className="font-semibold text-slate-700">Note : </span>
+                            {cam.comment}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={isFiltered || idx === 0}
+                          onClick={() => moveCamera(cam.id, -1)}
+                          aria-label="Monter la caméra"
+                          className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-35"
+                        >
+                          <ArrowUp className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isFiltered || idx === filteredCameras.length - 1}
+                          onClick={() => moveCamera(cam.id, 1)}
+                          aria-label="Descendre la caméra"
+                          className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-35"
+                        >
+                          <ArrowDown className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => startEditCamera(cam)}
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          <span>Modifier</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCamera(cam)}
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Suppr.</span>
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })
+            )}
+          </div>
+
+          {/* Vue Desktop & Impression (tableau complet) */}
+          <div className="hidden overflow-x-auto md:block print:block">
             <table className="w-full min-w-[680px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
@@ -1542,7 +1773,7 @@ export function EntretienPage({
                 onChange={(e) => setHistorySearch(e.target.value)}
                 placeholder="Rechercher par client ou date..."
                 autoFocus
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-[var(--primary)] focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-base focus:border-[var(--primary)] focus:outline-none sm:text-sm"
               />
             </div>
 
@@ -1575,14 +1806,14 @@ export function EntretienPage({
                       <button
                         type="button"
                         onClick={() => handleLoadReport(report)}
-                        className="flex-1 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+                        className="min-h-[40px] flex-1 rounded-lg bg-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
                       >
                         Charger
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDeleteReport(report)}
-                        className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                        className="min-h-[40px] rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
                       >
                         Supprimer
                       </button>

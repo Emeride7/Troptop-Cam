@@ -6,7 +6,12 @@ export function exportInvoiceExcel(data: InvoiceDocument): void {
   const wb = XLSX.utils.book_new();
   const curr = (data.currency || 'CFA').trim() || 'CFA';
   const vat = clampNumber(data.vatRate);
-  const title = data.mode === 'facture' ? 'FACTURE' : 'PRO FORMA';
+  const title =
+    data.mode === 'facture'
+      ? 'FACTURE'
+      : data.mode === 'commande'
+      ? 'BON DE COMMANDE'
+      : 'PRO FORMA';
 
   const rows: Array<Array<string | number>> = [
     [title],
@@ -19,7 +24,7 @@ export function exportInvoiceExcel(data: InvoiceDocument): void {
     [data.emitter.extra || ''],
     [data.emitter.tel || ''],
     [],
-    ['CLIENT'],
+    [data.mode === 'commande' ? 'DESTINATAIRE / FOURNISSEUR' : 'CLIENT'],
     [data.client.name || ''],
     [data.client.address || ''],
     [data.client.extra || ''],
@@ -52,5 +57,6 @@ export function exportInvoiceExcel(data: InvoiceDocument): void {
   XLSX.utils.book_append_sheet(wb, ws, 'Document');
 
   const safeNum = (data.docNumber || 'document').replace(/[^a-zA-Z0-9_-]/g, '_');
-  XLSX.writeFile(wb, `${title}_${safeNum}.xlsx`);
+  const safeTitle = title.replace(/\s+/g, '_');
+  XLSX.writeFile(wb, `${safeTitle}_${safeNum}.xlsx`);
 }

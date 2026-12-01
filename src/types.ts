@@ -63,7 +63,7 @@ export interface MaintenanceReport {
   cameras: CameraItem[];
 }
 
-export type InvoiceMode = 'proforma' | 'facture';
+export type InvoiceMode = 'proforma' | 'facture' | 'commande';
 
 export interface InvoiceClientInfo {
   name: string;

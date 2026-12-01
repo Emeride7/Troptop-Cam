@@ -84,7 +84,7 @@ export default function App() {
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
       {/* Barre de navigation unifiée (contrat 3 zones) */}
       <header className="no-print border-b border-slate-200 bg-[var(--primary)] text-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-3 py-3 sm:px-6 lg:px-8">
           <button
             type="button"
             onClick={() => navigate('home')}
@@ -94,11 +94,14 @@ export default function App() {
             <span>CamSuite</span>
           </button>
 
-          <nav className="flex items-center gap-2 sm:gap-5" aria-label="Navigation principale">
+          <nav
+            className="order-3 grid w-full grid-cols-3 gap-1.5 border-t border-white/15 pt-2.5 md:order-2 md:flex md:w-auto md:items-center md:gap-5 md:border-t-0 md:pt-0"
+            aria-label="Navigation principale"
+          >
             <button
               type="button"
               onClick={() => navigate('home')}
-              className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`flex min-h-[40px] items-center justify-center rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap sm:px-3 sm:text-sm ${
                 route === 'home'
                   ? 'bg-white/20 text-white'
                   : 'text-white/85 hover:bg-white/10 hover:text-white'
@@ -109,7 +112,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => navigate('entretien')}
-              className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`flex min-h-[40px] items-center justify-center rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap sm:px-3 sm:text-sm ${
                 route === 'entretien'
                   ? 'bg-white/20 text-white'
                   : 'text-white/85 hover:bg-white/10 hover:text-white'
@@ -120,19 +123,20 @@ export default function App() {
             <button
               type="button"
               onClick={() => navigate('facture')}
-              className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`flex min-h-[40px] items-center justify-center rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap sm:px-3 sm:text-sm ${
                 route === 'facture'
                   ? 'bg-white/20 text-white'
                   : 'text-white/85 hover:bg-white/10 hover:text-white'
               }`}
             >
-              Pro forma / Facture
+              <span className="sm:hidden">Facturation</span>
+              <span className="hidden sm:inline">Pro forma / Facture / BC</span>
             </button>
           </nav>
 
           <label
             htmlFor="themeColor"
-            className="flex cursor-pointer items-center gap-2 rounded-lg bg-white/15 px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap shrink-0 hover:bg-white/20"
+            className="order-2 flex min-h-[38px] cursor-pointer items-center gap-2 rounded-lg bg-white/15 px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap shrink-0 hover:bg-white/20 md:order-3"
             title="Personnaliser la couleur principale (interface et PDF)"
           >
             <Palette className="h-4 w-4" />
