@@ -1,3 +1,21 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Accueil · TROPTOP Code Bénin</title><link rel="stylesheet" href="css/style.css"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#087b50"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="TROPTOP CODE"><link rel="apple-touch-icon" href="assets/icon-180.png"><meta name="theme-color" content="#087b50"><meta name="apple-mobile-web-app-capable" content="yes"></head><body><header class="top"><div class="wrap"><b>🚗 TROPTOP CODE</b><nav><a href="index.html" class="on">Accueil</a><a href="cours/index.html">Cours</a><a href="panneaux.html">Panneaux</a><a href="examens/index.html">Examens</a><a href="permis.html">Permis B</a><a href="auto-ecoles.html">Auto-écoles</a><a href="contraventions.html">Contraventions</a></nav></div></header><main class="wrap"><h1>Réussissez votre permis B au Bénin</h1><p class="muted">Cours, 79 fiches de panneaux + catalogue PDF complet, 89 questions corrigées et examens blancs.</p>
-<div class="grid"><a class="tile" href="cours/index.html"><b>📘 Cours</b><span>10 chapitres, dont le nouveau code (loi 2026-18).</span></a><a class="tile" href="panneaux.html"><b>🚸 Panneaux</b><span>79 fiches de révision et consultation du catalogue PDF complet de 41 pages.</span></a><a class="tile" href="examens/index.html"><b>📝 Examens</b><span>Examen blanc, séries, quiz de panneaux, mes erreurs.</span></a><a class="tile" href="permis.html"><b>🪪 Permis B</b><span>Conditions, formation, épreuve, FAQ.</span></a></div>
-<div class="grid"><a class="tile" href="auto-ecoles.html"><b>🏫 Auto-écoles au Bénin</b><span>Annuaire indicatif, sources et avertissement d’absence de partenariat.</span></a><a class="tile" href="contraventions.html"><b>⚖️ Infractions & contraventions</b><span>Comprendre les règles, les délits et les frais officiellement publiés.</span></a></div><div class="card"><h2>Mes derniers résultats</h2><div id="h" class="muted">Aucun résultat pour l’instant.</div><p>Questions à revoir : <b id="ne">0</b> <a class="btn alt" href="examens/erreurs.html">Réviser mes erreurs</a></p></div></main><footer class="wrap muted"><small>Supports de révision non officiels. Le Code de la route béninois a changé en novembre 2026 (loi n° 2026-18) : vérifiez les détails auprès des sources officielles.</small></footer><script src="js/app.js"></script><script>const h=CP.LS('cp_hist')||[];if(h.length)document.getElementById('h').innerHTML=h.slice(0,5).map(x=>CP.esc(x.d)+' · '+CP.esc(x.t)+' : <b>'+x.s+'/'+x.n+'</b>').join('<br>');document.getElementById('ne').textContent=(CP.LS('cp_errs')||[]).length</script><script>if('serviceWorker'in navigator){const m=document.querySelector('link[rel="manifest"]');if(m){const u=new URL('sw.js',m.href);window.addEventListener('load',()=>navigator.serviceWorker.register(u.href,{scope:new URL('./',u).pathname}).catch(e=>console.warn('Mode hors connexion indisponible :',e)));}}</script></body></html>
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CamSuite — Entretien &amp; Facturation</title>
+    <meta name="description" content="Suite de gestion d'entretien de caméras de surveillance et de facturation Pro Forma / Facture avec export PDF et Excel." />
+    <meta property="og:title" content="CamSuite — Entretien &amp; Facturation" />
+    <meta property="og:description" content="Suite de gestion d'entretien de caméras de surveillance et de facturation Pro Forma / Facture avec export PDF et Excel." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%231e3c72'%3E%3Cpath d='M12 4.5C7 4.5 2.7 7.6 1 12c1.7 4.4 6 7.5 11 7.5s9.3-3.1 11-7.5c-1.7-4.4-6-7.5-11-7.5zM12 17c-2.8 0-5-2.2-5-5s2.2-5 5-5 5 2.2 5 5-2.2 5-5 5zm0-8c-1.7 0-3 1.3-3 3s1.3 3 3 3 3-1.3 3-3-1.3-3-3-3z'/%3E%3C/svg%3E" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  </head>
+  <body class="bg-slate-50 text-slate-900 antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
